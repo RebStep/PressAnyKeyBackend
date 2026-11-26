@@ -17,6 +17,11 @@ data class ValidCreate(
     val validTo: LocalDateTime,
 )
 
+data class ValidDecision(
+    val status: RequestStatus,
+    val comment: String?
+)
+
 object RequestValidation {
     private val phoneRegex = Regex("\\+7[0-9]{10}")
     private val dateShape = Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}")
@@ -81,6 +86,35 @@ object RequestValidation {
 
         return ValidCreate(fullName!!, phone!!, organization, purpose!!, validFrom!!, validTo!!)
     }
+    
+    fun validateDecision(body: DecisionBody): ValidDecision {
+        val errors = linkedMapOf<String, String>()
+        
+        val target = when (body.status?.trim()) {
+            "APPROVED" -> RequestStatus.APPROVED
+            "REJECTED" -> RequestStatus.REJECTED
+            else -> null
+        }
+        
+        if (target == null) {
+            errors["status"] = "Недопустимое значение"
+        }
+        
+        val comment = body.comment?.trim()
+        if (target == RequestStatus.REJECTED) {
+            if (comment.isNullOrEmpty()) {
+                errors["comment"] = "Обязательеное значение при отклонении"
+            } else if (length(comment) > 500) {
+                errors["comment"] = "Не более 500 символов"
+            }
+        }
+        
+        if (errors.isNotEmpty()) {
+            throw ValidationException(errors)
+        }
+        
+        return ValidDecision(target!!, if (target == RequestStatus.REJECTED) comment else null)
+    } 
 }
 
 
